@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Andes Market - Catálogo Cloud</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #172b4d;
+        background: #f3f6fa;
+      }
+
+      body {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+      }
+
+      header, main {
+        background: #fff;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 4px 18px rgb(23 43 77 / 8%);
+      }
+
+      header { margin-bottom: 1.25rem; }
+      h1 { margin: 0 0 .4rem; }
+      h2 { margin-top: 0; }
+      .subtitle { color: #526581; }
+      .badge {
+        display: inline-block;
+        margin-top: .5rem;
+        padding: .35rem .7rem;
+        border-radius: 999px;
+        color: #075e54;
+        background: #d9f5ee;
+        font-size: .9rem;
+      }
+
+      form {
+        display: grid;
+        gap: .8rem;
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+        margin-bottom: 1.5rem;
+      }
+
+      label { display: grid; gap: .35rem; font-weight: 600; }
+      input, button {
+        box-sizing: border-box;
+        min-height: 42px;
+        padding: .55rem .7rem;
+        border: 1px solid #c5cfdd;
+        border-radius: 6px;
+        font: inherit;
+      }
+
+      button {
+        border: 0;
+        color: #fff;
+        background: #175cd3;
+        cursor: pointer;
+      }
+
+      button:hover { background: #1248a8; }
+      #message { min-height: 1.4rem; color: #526581; }
+      #products { padding-left: 1.25rem; }
+      #products li { padding: .45rem 0; }
+
+      @media (max-width: 600px) {
+        form { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Andes Market</h1>
+      <p class="subtitle">Arquitectura Cloud Native en Amazon EKS — Ing. Luis Torres</p>
+      <span class="badge" id="api-version">API: conectando...</span>
+    </header>
+
+    <main>
+      <section aria-labelledby="add-title">
+        <h2 id="add-title">Agregar producto</h2>
+        <form id="product-form">
+          <label>
+            Nombre
+            <input id="name" name="name" type="text" maxlength="100" required>
+          </label>
+          <label>
+            Precio
+            <input id="price" name="price" type="number" min="0" step="0.01" required>
+          </label>
+          <button type="submit">Guardar producto</button>
+        </form>
+        <p id="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section aria-labelledby="catalog-title">
+        <h2 id="catalog-title">Catálogo</h2>
+        <ul id="products"></ul>
+      </section>
+    </main>
+
+    <script>
+      const versionBadge = document.getElementById('api-version');
+      const message = document.getElementById('message');
+      const productList = document.getElementById('products');
+      const productForm = document.getElementById('product-form');
+
+      async function loadProducts() {
+        const response = await fetch('/api/products');
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'No se pudieron cargar los productos.');
+        }
+
+        versionBadge.textContent = `API ${data.version}`;
+        productList.replaceChildren();
+        for (const product of data.products) {
+          const item = document.createElement('li');
+          item.textContent = `${product.name} — S/ ${Number(product.price).toFixed(2)}`;
+          productList.appendChild(item);
+        }
+      }
+
+      productForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        message.textContent = '';
+        const formData = new FormData(productForm);
+
+        try {
+          const response = await fetch('/api/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: formData.get('name'),
+              price: Number(formData.get('price')),
+            }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || 'No se pudo guardar el producto.');
+          }
+
+          versionBadge.textContent = `API ${data.version}`;
+          productForm.reset();
+          message.textContent = 'Producto agregado correctamente.';
+          await loadProducts();
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      });
+
+      loadProducts().catch((error) => {
+        versionBadge.textContent = 'API no disponible';
+        message.textContent = error.message;
+      });
+    </script>
+  </body>
+</html>
